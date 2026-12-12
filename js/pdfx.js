@@ -1,15 +1,24 @@
 /* PDF access (project files capability + pdf.js) and viewer */
 /* GitHub / static-hosting build: PDFs are plain files under pdfs/, read with HTTP Range requests */
 const HttpFiles={
- url(p){p=p.replace(/^\/+/,"").replace(/^A Level Further Maths \//,"A Level Further Maths/");return "pdfs/"+p.split("/").map(encodeURIComponent).join("/")},
- async read(path,o){const offset=o.offset||0,length=o.length;
-  const r=await fetch(this.url(path),{headers:{Range:`bytes=${offset}-${offset+length-1}`}});
+ // The big MadasMaths folders are hosted as two extra GitHub Pages sites so each site stays under GitHub's size limit.
+ bases:window.PDF_BASES||{normal:"https://c0n0rmcg.github.io/integrand-madas-normal/",loose:"https://c0n0rmcg.github.io/integrand-madas-further/"},
+ sz:{},
+ enc(p){return p.split("/").map(encodeURIComponent).join("/")},
+ url(p){p=p.replace(/^\/+/,"").replace(/^A Level Further Maths \//,"A Level Further Maths/");
+  if(p.startsWith("MadasMaths Normal Questions/"))return this.bases.normal+this.enc(p.slice(p.indexOf("/")+1));
+  if(!p.includes("/"))return this.bases.loose+this.enc(p);
+  return "pdfs/"+this.enc(p)},
+ async total(u){ // cross-origin responses hide Content-Range, so ask for the length separately
+  if(this.sz[u]==null){const h=await fetch(u,{method:"HEAD"});this.sz[u]=+h.headers.get("content-length")||0}return this.sz[u]},
+ async read(path,o){const offset=o.offset||0,length=o.length,u=this.url(path);
+  const r=await fetch(u,{headers:{Range:`bytes=${offset}-${offset+length-1}`}});
   if(r.status===404||r.status===403)throw new Error("not found: "+path);
   if(!r.ok&&r.status!==206)throw new Error("HTTP "+r.status+" for "+path);
   const b=new Uint8Array(await r.arrayBuffer());const cr=r.headers.get("content-range");
-  if(r.status===206&&cr)return {bytes:b,size:+cr.split("/")[1]};
+  if(r.status===206){if(cr)return {bytes:b,size:+cr.split("/")[1]};return {bytes:b,size:await this.total(u)||(offset+b.length)}}
   return {bytes:b.subarray(offset,offset+length),size:b.length}}, // server ignored Range: whole file came back
- download(path){const a=document.createElement("a");a.href=this.url(path);a.download=path.split("/").pop();document.body.appendChild(a);a.click();a.remove();return Promise.resolve()}
+ download(path){const a=document.createElement("a");a.href=this.url(path);a.download=path.split("/").pop();a.target="_blank";document.body.appendChild(a);a.click();a.remove();return Promise.resolve()}
 };
 const PDFX={files:null,filesTried:false,roots:["A Level Further Maths /","A Level Further Maths/","/A Level Further Maths /"],root:null,docs:{},sizes:{},workerReady:null,
  async init(){
