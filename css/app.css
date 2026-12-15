@@ -1,3 +1,7 @@
+@font-face{font-family:"Latin Modern Roman";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/lmroman-Regular.woff2") format("woff2")}
+@font-face{font-family:"Latin Modern Roman";font-style:italic;font-weight:400;font-display:swap;src:url("../fonts/lmroman-Italic.woff2") format("woff2")}
+@font-face{font-family:"Latin Modern Roman";font-style:normal;font-weight:700;font-display:swap;src:url("../fonts/lmroman-Bold.woff2") format("woff2")}
+@font-face{font-family:"Latin Modern Roman";font-style:italic;font-weight:700;font-display:swap;src:url("../fonts/lmroman-BoldItalic.woff2") format("woff2")}
 :root{
   --bg:#FFFFFF;--surface:#FFFFFF;--surface2:#FAFBFA;--dot:rgba(22,60,40,.07);--glow:rgba(22,131,74,.10);--green:#22A05E;--green-d:#168049;--green-l:#EAF7EF;--acc-b:#cfeadb;--acc-bg:#F5F8F6;--ink:#202820;--mute:#737B75;--line:#E7EAE8;--line2:#F0F2F1;
   --warn:#B45309;--warn-l:#FEF3E2;--bad:#B42318;--bad-l:#FDECEA;--r:14px;--sh:0 1px 2px rgba(20,40,28,.05),0 4px 14px rgba(20,40,28,.05);
@@ -5,7 +9,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font-family:"EB Garamond",Garamond,"Times New Roman",serif;color:var(--ink);background:var(--bg);font-size:19px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{font-family:"Latin Modern Roman","LM Roman 10","Latin Modern",Georgia,"Times New Roman",serif;color:var(--ink);background:var(--bg);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--green);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -282,13 +286,13 @@ body{background-image:radial-gradient(var(--dot) 1px,transparent 1px);background
 .card:hover{box-shadow:0 8px 26px rgba(20,40,28,.08)}
 body.is-home{background-color:var(--surface)}
 body.is-home::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(640px 520px at 12% 45%,rgba(37,99,235,.13),transparent 70%),radial-gradient(640px 520px at 88% 45%,rgba(22,131,74,.13),transparent 70%),radial-gradient(500px 300px at 50% 0%,rgba(120,140,130,.10),transparent 70%)}
-.h-glyphs span{position:absolute;font-family:"EB Garamond",Garamond,serif;font-style:italic;color:var(--ink);opacity:.06;font-size:64px;animation:drift 14s ease-in-out infinite;pointer-events:none;user-select:none}
+.h-glyphs span{position:absolute;font-family:"Latin Modern Roman","LM Roman 10","Latin Modern",Georgia,serif;font-style:italic;color:var(--ink);opacity:.06;font-size:64px;animation:drift 14s ease-in-out infinite;pointer-events:none;user-select:none}
 .h-glyphs span:nth-child(1){left:4%;top:8%;font-size:110px}.h-glyphs span:nth-child(2){left:46%;top:4%;animation-delay:-3s}
 .h-glyphs span:nth-child(3){right:5%;top:12%;font-size:96px;animation-delay:-6s}.h-glyphs span:nth-child(4){left:9%;bottom:24%;animation-delay:-9s}
 .h-glyphs span:nth-child(5){right:12%;bottom:30%;animation-delay:-2s}.h-glyphs span:nth-child(6){left:38%;bottom:6%;font-size:90px;animation-delay:-5s}
 .h-glyphs span:nth-child(7){right:30%;top:6%;font-size:44px;animation-delay:-7s}.h-glyphs span:nth-child(8){left:24%;top:22%;font-size:48px;animation-delay:-11s}
 @keyframes drift{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-14px) rotate(3deg)}}
-.h-tag{font-family:"EB Garamond",Garamond,serif;font-style:italic;font-size:16px;line-height:1.5;color:var(--mute);margin:0;max-width:300px}
+.h-tag{font-family:"Latin Modern Roman","LM Roman 10","Latin Modern",Georgia,serif;font-style:italic;font-size:16px;line-height:1.5;color:var(--mute);margin:0;max-width:300px}
 .h-tag .eul{font-style:normal;color:var(--ink);font-size:1.05em;white-space:nowrap}
 .h-tag .eul sup{font-size:.7em;font-style:italic}
 .h-theme{position:absolute;top:0;right:0;z-index:2;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:18px;cursor:pointer;transition:background .15s}
@@ -338,12 +342,12 @@ body[data-theme="dark"] .bk-info{background:rgba(24,30,27,.97)}
 #app.collapsed .brand-ico{height:44px;width:auto;max-width:none;margin:0 auto;object-fit:contain}
 #app.collapsed #side{overflow:visible}
 
-/* Times New Roman on every text element (maths typesetting keeps its own maths fonts) */
-html,body,button,input,select,textarea,.paper,.seg button,.btn,.pill,.chip,svg text{font-family:"EB Garamond",Garamond,"Times New Roman",serif;font-style:normal}
+/* Latin Modern Roman (bundled in fonts/) on every text element (maths typesetting keeps its own maths fonts) */
+html,body,button,input,select,textarea,.paper,.seg button,.btn,.pill,.chip,svg text{font-family:"Latin Modern Roman","LM Roman 10","Latin Modern",Georgia,"Times New Roman",serif;font-style:normal}
 .katex,.katex *,math-field{font-style:normal}
 .h-tag .eul{font-style:normal}
 .eul sup{font-style:italic}
-*:not(.katex):not(.katex *)[style*="font-family"]{font-family:"EB Garamond",Garamond,"Times New Roman",serif!important}
+*:not(.katex):not(.katex *)[style*="font-family"]{font-family:"Latin Modern Roman","LM Roman 10","Latin Modern",Georgia,"Times New Roman",serif!important}
 /* hover effects never enlarge text beyond its box */
 .scard:hover,.scard:focus-visible,.scard.open{transform:translateY(-4px)}
 .scard,.ht-card,.hubcard,.card,.bk-info,.sc-info,.modal{overflow-wrap:anywhere;min-width:0}
