@@ -111,6 +111,8 @@ table.t tr:hover td{background:var(--surface2)}
 .pdfwrap.full{position:fixed;inset:0;z-index:90;border-radius:0;background:var(--surface2);min-height:0}
 .pdftb{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pdfpage{flex:1;overflow:auto;padding:14px;text-align:center;min-height:300px}
+.pdfwrap:not(.full) .pdfpage{height:78vh;flex:none}
+.pdfpage{position:relative}.pgph{margin:0 auto 12px;background:var(--surface);box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:3px;max-width:none}.pgph canvas{display:block;box-shadow:none}
 .pdfpage canvas{max-width:none;background:var(--surface);box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:3px}
 .pdfside{width:300px;border-left:1px solid var(--line);background:var(--surface);overflow:auto;flex:none;padding:10px}
 .pdfbody{display:flex;flex:1;min-height:0}
