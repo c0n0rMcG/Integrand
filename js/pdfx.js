@@ -1,24 +1,15 @@
 /* PDF access (project files capability + pdf.js) and viewer */
 /* GitHub / static-hosting build: PDFs are plain files under pdfs/, read with HTTP Range requests */
 const HttpFiles={
- // The big MadasMaths folders are hosted as two extra GitHub Pages sites so each site stays under GitHub's size limit.
- bases:window.PDF_BASES||{normal:"https://c0n0rmcg.github.io/integrand-madas-normal/",loose:"https://c0n0rmcg.github.io/integrand-madas-further/"},
- sz:{},
- enc(p){return p.split("/").map(encodeURIComponent).join("/")},
- url(p){p=p.replace(/^\/+/,"").replace(/^A Level Further Maths \//,"A Level Further Maths/");
-  if(p.startsWith("MadasMaths Normal Questions/"))return this.bases.normal+this.enc(p.slice(p.indexOf("/")+1));
-  if(!p.includes("/"))return this.bases.loose+this.enc(p);
-  return "pdfs/"+this.enc(p)},
- async total(u){ // cross-origin responses hide Content-Range, so ask for the length separately
-  if(this.sz[u]==null){const h=await fetch(u,{method:"HEAD"});this.sz[u]=+h.headers.get("content-length")||0}return this.sz[u]},
- async read(path,o){const offset=o.offset||0,length=o.length,u=this.url(path);
-  const r=await fetch(u,{headers:{Range:`bytes=${offset}-${offset+length-1}`}});
+ url(p){p=p.replace(/^\/+/,"").replace(/^A Level Further Maths \//,"A Level Further Maths/");return "pdfs/"+p.split("/").map(encodeURIComponent).join("/")},
+ async read(path,o){const offset=o.offset||0,length=o.length;
+  const r=await fetch(this.url(path),{headers:{Range:`bytes=${offset}-${offset+length-1}`}});
   if(r.status===404||r.status===403)throw new Error("not found: "+path);
   if(!r.ok&&r.status!==206)throw new Error("HTTP "+r.status+" for "+path);
   const b=new Uint8Array(await r.arrayBuffer());const cr=r.headers.get("content-range");
-  if(r.status===206){if(cr)return {bytes:b,size:+cr.split("/")[1]};return {bytes:b,size:await this.total(u)||(offset+b.length)}}
+  if(r.status===206&&cr)return {bytes:b,size:+cr.split("/")[1]};
   return {bytes:b.subarray(offset,offset+length),size:b.length}}, // server ignored Range: whole file came back
- download(path){const a=document.createElement("a");a.href=this.url(path);a.download=path.split("/").pop();a.target="_blank";document.body.appendChild(a);a.click();a.remove();return Promise.resolve()}
+ download(path){const a=document.createElement("a");a.href=this.url(path);a.download=path.split("/").pop();document.body.appendChild(a);a.click();a.remove();return Promise.resolve()}
 };
 const PDFX={files:null,filesTried:false,roots:["A Level Further Maths /","A Level Further Maths/","/A Level Further Maths /"],root:null,docs:{},sizes:{},workerReady:null,
  async init(){
@@ -108,16 +99,39 @@ function mountViewer(host,opt){
     <div class="pdfpage" data-a="view"><div class="mute"><span class="spin"></span> Opening PDF…</div></div></div>`;
   const wrap=$(".pdfwrap",host),view=$('[data-a="view"]',host),inp=$('[data-a="pg"]',host);
   const q=a=>$(`[data-a="${a}"]`,host);
-  async function draw(){
-    if(!doc)return;if(busy){pending=page;return}busy=true;
-    try{const pg=await doc.getPage(page);const v1=pg.getViewport({scale:1});const avail=Math.max(280,view.clientWidth-28);
-      const sc=fit?avail/v1.width:zoom;if(fit)zoom=sc;const dpr=Math.min(window.devicePixelRatio||1,2);const vp=pg.getViewport({scale:sc*dpr});
+  /* continuous scroll: one placeholder per page, canvases rendered lazily near the viewport */
+  let pgs=[],io=null,sc=1,r1=1.414,building=0,curT=0;
+  const gap=12;
+  function cancelAll(){if(io)io.disconnect();pgs.forEach(p=>{if(p.task){try{p.task.cancel()}catch(e){}}})}
+  async function renderOne(p){
+    if(p.cv||p.busy)return;p.busy=true;
+    try{const pg=await doc.getPage(p.n);const dpr=Math.min(window.devicePixelRatio||1,2);const vp=pg.getViewport({scale:sc*dpr});
       const cv=document.createElement("canvas");cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=Math.floor(vp.width/dpr)+"px";cv.style.height=Math.floor(vp.height/dpr)+"px";
-      await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;view.innerHTML="";view.appendChild(cv);view.scrollTop=0;
-      inp.value=page;opt.onPage&&opt.onPage(page);
-    }catch(e){view.innerHTML=PDFX.notice(e)}
-    busy=false;if(pending!=null&&pending!==page){pending=null;draw()}else pending=null}
-  const goto=n=>{if(!doc)return;n=Math.max(1,Math.min(doc.numPages,Math.round(n)||1));page=n;draw()};
+      p.task=pg.render({canvasContext:cv.getContext("2d"),viewport:vp});await p.task.promise;p.task=null;
+      if(!p.want){p.busy=false;return}
+      const oh=p.el.offsetHeight,nh=Math.floor(vp.height/dpr);p.el.style.height=nh+"px";p.el.style.width=Math.floor(vp.width/dpr)+"px";p.el.innerHTML="";p.el.appendChild(cv);p.cv=cv;
+      if(p.el.offsetTop+oh<=view.scrollTop+1&&nh!==oh)view.scrollTop+=nh-oh; // keep reading position steady
+    }catch(e){p.task=null;if(!(e&&e.name==="RenderingCancelledException"))p.el.textContent="Page "+p.n+" could not be drawn."}
+    p.busy=false;if(p.want&&!p.cv)renderOne(p)}
+  function unload(p){p.want=false;if(p.task){try{p.task.cancel()}catch(e){}}if(p.cv){p.cv.width=p.cv.height=0;p.cv=null;p.el.innerHTML=""}}
+  async function build(at){
+    if(!doc)return;const my=++building;
+    try{const pg1=await doc.getPage(1);const v1=pg1.getViewport({scale:1});
+      if(my!==building)return;
+      const avail=Math.max(280,view.clientWidth-28);sc=fit?avail/v1.width:zoom;if(fit)zoom=sc;r1=v1.height/v1.width;
+      cancelAll();view.innerHTML="";pgs=[];const fr=document.createDocumentFragment();
+      for(let n=1;n<=doc.numPages;n++){const el=document.createElement("div");el.className="pgph";el.dataset.n=n;el.style.width=Math.floor(v1.width*sc)+"px";el.style.height=Math.floor(v1.height*sc)+"px";fr.appendChild(el);pgs.push({n,el,cv:null,busy:false,want:false,task:null})}
+      view.appendChild(fr);
+      io=new IntersectionObserver(es=>es.forEach(e=>{const p=pgs[+e.target.dataset.n-1];if(e.isIntersecting){p.want=true;renderOne(p)}else unload(p)}),{root:view,rootMargin:"1500px 0px"});
+      pgs.forEach(p=>io.observe(p.el));
+      jump(at||page,false);
+    }catch(e){view.innerHTML=PDFX.notice(e)}}
+  function jump(n,smooth){const p=pgs[n-1];if(!p)return;view.scrollTo({top:p.el.offsetTop-gap,behavior:smooth?"smooth":"auto"})}
+  function curPage(){const y=view.scrollTop+view.clientHeight*0.3;let lo=0,hi=pgs.length-1;
+    while(lo<hi){const m=(lo+hi+1)>>1;if(pgs[m].el.offsetTop<=y)lo=m;else hi=m-1}return lo+1}
+  let raf=0;view.addEventListener("scroll",()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!pgs.length)return;const n=curPage();if(n!==page){page=n;inp.value=n;clearTimeout(curT);curT=setTimeout(()=>opt.onPage&&opt.onPage(page),500)}})});
+  const draw=()=>build(page);
+  const goto=n=>{if(!doc)return;n=Math.max(1,Math.min(doc.numPages,Math.round(n)||1));page=n;inp.value=n;jump(n,false);opt.onPage&&opt.onPage(n)};
   host.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
     if(a==="prev")goto(page-1);else if(a==="next")goto(page+1);
     else if(a==="zin"){fit=false;zoom=Math.min(4,zoom*1.2);draw()}else if(a==="zout"){fit=false;zoom=Math.max(.3,zoom/1.2);draw()}else if(a==="fit"){fit=true;draw()}
@@ -125,9 +139,8 @@ function mountViewer(host,opt){
     else if(a==="dl"){PDFX.download(opt.file).catch(err=>toast("Download not available here: "+(err.message||err)))}
     else if(a==="hit"){goto(+b.dataset.p);q("res").classList.add("hide")}});
   inp.addEventListener("change",()=>goto(+inp.value));
-  document.addEventListener("keydown",kd);function kd(e){if(!document.body.contains(host)){document.removeEventListener("keydown",kd);return}if(e.target.matches("input,textarea"))return;if(e.key==="ArrowRight"||e.key==="PageDown")goto(page+1);else if(e.key==="ArrowLeft"||e.key==="PageUp")goto(page-1);else if(e.key==="Escape"&&full){full=false;wrap.classList.remove("full");draw()}}
-  let tx=null;view.addEventListener("touchstart",e=>{tx=e.touches.length===1?e.touches[0].clientX:null},{passive:true});view.addEventListener("touchend",e=>{if(tx==null||!fit)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>70){goto(page+(dx<0?1:-1))}tx=null});
-  window.addEventListener("resize",()=>{if(fit&&document.body.contains(host))draw()});
+  document.addEventListener("keydown",kd);function kd(e){if(!document.body.contains(host)){document.removeEventListener("keydown",kd);return}if(e.target.matches("input,textarea"))return;if(e.key==="ArrowRight")goto(page+1);else if(e.key==="ArrowLeft")goto(page-1);else if(e.key==="Escape"&&full){full=false;wrap.classList.remove("full");draw()}}
+    let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{if(fit&&document.body.contains(host))draw()},200)});
   const sq=q("q");
   if(sq){let t;sq.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>search(sq.value.trim()),400)})}
   async function search(term){
@@ -145,7 +158,7 @@ function mountViewer(host,opt){
       if(opt.searchable){const t=await (await doc.getPage(Math.min(10,doc.numPages))).getTextContent();if(!t.items.length){const s=q("q");if(s){s.placeholder="Search unavailable (scanned)";s.disabled=true}}}
       draw()}catch(e){view.innerHTML=PDFX.notice(e)}
   })();
-  return {goto,get page(){return page},destroy(){document.removeEventListener("keydown",kd)}};
+  return {goto,get page(){return page},destroy(){document.removeEventListener("keydown",kd);cancelAll();building++}};
 }
 
 /* ---------- MadasMaths: crop a rectangle (PDF points, origin top-left) of a page ---------- */
