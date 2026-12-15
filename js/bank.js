@@ -52,7 +52,7 @@ Views.bank=async c=>{
 };
 
 /* ---------------- Random Practice: the only place the two subjects' questions meet ---------------- */
-const R={subj:"both",source:"mixed",diff:"exam",count:10,timed:false,applied:true};
+const R={subj:"both",source:"pastmadas",diff:"exam",count:10,timed:false,applied:true};
 async function inSubject(sub,fn){
   const saved={...D};Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,DS[sub]);Subject.ov=sub;
   try{return await fn()}finally{Subject.ov=null;Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,saved)}}

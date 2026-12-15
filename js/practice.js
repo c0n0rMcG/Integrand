@@ -1,6 +1,6 @@
 /* Topic Practice: selection → configuration → session (authentic past questions + AI-generated questions) */
 const MISTAKES=["algebra slip","method error","misread question","did not know method","notation","accuracy/rounding","incomplete working","wrong formula","ran out of time"];
-const P={sel:new Set(),cfg:{source:"mixed",diff:"exam",count:10,custom:"",format:"mixed",timed:false,years:null},mode:"topic",filter:"",chat:[],found:null,session:null,pathway:null,note:""};
+const P={sel:new Set(),cfg:{source:"pastmadas",diff:"exam",count:10,custom:"",format:"mixed",timed:false,years:null},mode:"chapter",filter:"",chat:[],found:null,session:null,pathway:null,note:""};
 const Practice={
  startFor(secIds,o={}){P.sel=new Set(secIds);Object.assign(P.cfg,{source:o.source||P.cfg.source,diff:o.diff||P.cfg.diff,count:o.count||P.cfg.count,format:o.format||P.cfg.format});P.pathway=o.pathway||null;P.note=o.focus||"";P.found=null;P.session=null;
   if(o.autostart){go("practice");setTimeout(()=>Practice.begin(),50);return}
@@ -23,29 +23,36 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Ma
 /* ---------------- setup view ---------------- */
 Views.practice=async (c,arg)=>{
   if(P.session&&P.session.running){return runSession(c)}
+  if(P.cfg.source==="pastmadas"&&!(D.madasReady&&D.madasReady.length))P.cfg.source="past";
   const years=[...new Set(D.papers.map(p=>p.year))].sort();if(!P.cfg.years)P.cfg.years=new Set(years);
   const render=()=>{
     const secs=[...P.sel];const pool=pastPool(secs,P.cfg);const pd=pool.filter(DPROXY[P.cfg.diff]);
     const mp=madasPool(secs,P.cfg);const aiN=D.bank.filter(q=>q.secIds.some(s=>P.sel.has(s))).length;
     const applied=secs.some(s=>{const m=(D.secById[s]||{}).module;return m==="S"||m==="M"});
-    $("#psum",c).innerHTML=secs.length?`<b>${secs.length}</b> subtopics selected · <b>${pool.length}</b> past-paper question${pool.length===1?"":"s"}${P.cfg.diff!=="exam"&&pd.length!==pool.length?` (${pd.length} after the difficulty proxy)`:""} · <b>${mp.length}</b> MadasMaths question${mp.length===1?"":"s"}${applied&&Subject.get()==="maths"?" (Statistics and Mechanics MadasMaths: coming soon)":""} · AI-generated: ${aiN?aiN+" premade plus ":""}unlimited live`:`<span class="mute">Nothing selected yet.</span>`;
+    $("#psum",c).innerHTML=secs.length?`<b>${secs.length}</b> subtopics selected (from ${new Set(secs.map(s=>(D.secById[s]||{}).book+(D.secById[s]||{}).chapter)).size} chapter${new Set(secs.map(s=>(D.secById[s]||{}).book+(D.secById[s]||{}).chapter)).size===1?"":"s"}) · <b>${pool.length}</b> past-paper question${pool.length===1?"":"s"}${P.cfg.diff!=="exam"&&pd.length!==pool.length?` (${pd.length} after the difficulty proxy)`:""} · <b>${mp.length}</b> MadasMaths question${mp.length===1?"":"s"}${applied&&Subject.get()==="maths"?" (Statistics and Mechanics MadasMaths: coming soon)":""} · AI-generated: ${aiN?aiN+" premade plus ":""}unlimited live`:`<span class="mute">Nothing selected yet.</span>`;
     const cnt=(k,n)=>{const e=$(`[data-cnt="${k}"]`,c);if(e)e.textContent=secs.length?"("+n+")":""};cnt("past",pool.length);cnt("madas",mp.length);cnt("ai",aiN?aiN+"+":"live");cnt("mixed",pool.length+mp.length+(aiN||0));cnt("pastmadas",pool.length+mp.length);
     const sn=$("#srcnote",c);if(sn)sn.innerHTML=(applied&&Subject.get()==="maths"?`<b>MadasMaths Statistics and Mechanics: coming soon.</b> Past papers, mark schemes and AI-generated practice are available for these topics now. `:"")+(P.cfg.source==="madas"&&secs.length&&!mp.length?`<span style="color:var(--bad,#b00)">No MadasMaths questions match this selection and difficulty.</span>`:"");
     $("#pchips",c).innerHTML=secs.slice(0,40).map(s=>`<span class="chip on" data-rm="${s}">${esc(secName(s))} ✕</span>`).join(" ");
     $$("[data-sec-cb]",c).forEach(cb=>cb.checked=P.sel.has(cb.dataset.secCb));
     $$("[data-topic-cb]",c).forEach(cb=>{const t=D.topicById[cb.dataset.topicCb];const n=t.sectionIds.filter(s=>P.sel.has(s)).length;cb.checked=n===t.sectionIds.length&&n>0;cb.indeterminate=n>0&&n<t.sectionIds.length});
+    $$("[data-ch-cb]",c).forEach(cb=>{const ids=chMap[cb.dataset.chCb];const n=ids.filter(s=>P.sel.has(s)).length;cb.checked=n===ids.length&&n>0;cb.indeterminate=n>0&&n<ids.length});
+    $$("[data-bk-cb]",c).forEach(cb=>{const ids=bkSecs(cb.dataset.bkCb);const n=ids.filter(s=>P.sel.has(s)).length;cb.checked=n===ids.length&&n>0;cb.indeterminate=n>0&&n<ids.length});
     $$("[data-mod-cb]",c).forEach(cb=>{const ids=modSecs(cb.dataset.modCb);const n=ids.filter(s=>P.sel.has(s)).length;cb.checked=n===ids.length;cb.indeterminate=n>0&&n<ids.length});
     $$("[data-pt-cb]",c).forEach(cb=>{const p=D.pointById[cb.dataset.ptCb];cb.checked=p.sections.every(s=>P.sel.has(s));});
     $("#go",c).disabled=!secs.length;
   };
   const modSecs=code=>D.spec.modules.find(m=>m.code===code).topics.flatMap(t=>t.sectionIds);
+  const chMap={};const bkSecs=code=>D.sections.filter(s=>s.book===code).map(s=>s.id);
+  const chapTree=()=>D.books.map(b=>{const g=[];D.sections.filter(s=>s.book===b.code).forEach(s=>{let x=g.find(y=>y.name===s.chapter);if(!x){x={name:s.chapter,ids:[]};g.push(x)}x.ids.push(s.id)});
+   return `<details class="tree" open><summary><input type="checkbox" data-bk-cb="${b.code}"><b>${b.code} · ${esc(b.title.replace(/^Edexcel (AS and )?A level (Further )?Mathematics: /,""))}</b><span class="xs" style="margin-left:auto"><a href="#" data-bk-all="${b.code}">Select all</a> · <a href="#" data-bk-none="${b.code}">Clear</a></span></summary><div class="kids">${g.map(x=>{const key=b.code+"|"+x.name;chMap[key]=x.ids;const past=x.ids.reduce((a,i)=>a+(D.secFreq[i]||0),0),mad=x.ids.reduce((a,i)=>a+(D.madasFreq[i]||0),0);
+    return `<label class="leaf opt" data-f="${esc((b.code+" "+x.name+" "+x.ids.map(i=>D.secById[i].title).join(" ")).toLowerCase())}"><input type="checkbox" data-ch-cb="${esc(key)}"><span class="small"><b>Chapter ${esc(x.name).replace(" ","</b> ")}</span><span class="xs mute">${past} past${D.madasReady&&D.madasReady.length?" · "+mad+" Madas":""}</span></label>`}).join("")}</div></details>`}).join("");
   const tree=()=>D.spec.modules.map(m=>`<details class="tree" open><summary><input type="checkbox" data-mod-cb="${m.code}"><b>${esc(m.name)}</b></summary><div class="kids">${m.topics.map(t=>`<details data-f="${esc((t.name+" "+t.sectionIds.map(i=>D.secById[i].title).join(" ")).toLowerCase())}"><summary><input type="checkbox" data-topic-cb="${t.id}"><span class="b">${esc(t.name)}</span><span class="xs mute">${D.topicFreq[t.id]||0} past${D.madasReady&&D.madasReady.length?` · ${t.sectionIds.reduce((a,i)=>a+(D.madasFreq[i]||0),0)} Madas`:""}${Subject.get()==="maths"&&(t.module==="S"||t.module==="M")?" · Madas soon":""}</span></summary><div class="kids">${t.sectionIds.map(id=>{const s=D.secById[id];return `<label class="leaf opt"><input type="checkbox" data-sec-cb="${id}"><span class="small">${s.book} ${s.num} ${esc(s.title)}</span><span class="xs mute">${D.secFreq[id]||0}${D.madasFreq[id]?" · "+D.madasFreq[id]:""}</span></label>`}).join("")}</div></details>`).join("")}</div></details>`).join("");
   const pointsTree=()=>D.spec.modules.map(m=>`<details class="tree" open><summary><b>${esc(m.name)}</b></summary><div class="kids">${m.topics.flatMap(t=>t.points).map(p=>`<label class="leaf opt" data-f="${esc((p.ref+" "+p.content).toLowerCase())}"><input type="checkbox" data-pt-cb="${p.id}"><span class="small"><b>${esc(p.ref)}</b> ${esc(p.content.length>110?p.content.slice(0,110)+"…":p.content)}</span></label>`).join("")}</div></details>`).join("");
-  c.innerHTML=`<div class="page-h"><div><h1>Topic Practice</h1><p>Choose exactly what to practise from the Edexcel specification. Mix genuine past-paper questions, MadasMaths questions and new AI-generated ones.</p></div></div>
+  c.innerHTML=`<div class="page-h"><div><h1>Topic Practice</h1><p>Pick any number of chapters from the Edexcel textbooks (or topics from the specification). Mix genuine past-paper questions, MadasMaths questions and new AI-generated ones.</p></div></div>
   ${P.pathway?`<div class="note" style="margin-bottom:14px"><b>Revision pathway session.</b> Step ${P.pathway.step} of a pathway for your weakness. Settings are pre-filled; adjust if you like.</div>`:""}
   <div class="grid g2" style="align-items:start">
-   <div class="card"><div class="row"><h3>1 · Choose topics</h3><span class="sp"></span><div class="seg"><button data-m="topic" class="${P.mode==="topic"?"on":""}">By topic</button><button data-m="point" class="${P.mode==="point"?"on":""}">By spec point</button></div></div>
-    <input type="search" id="tf" placeholder="Filter topics…" style="width:100%;margin:10px 0" value="${esc(P.filter)}"><div id="tree" style="max-height:58vh;overflow:auto">${P.mode==="topic"?tree():pointsTree()}</div></div>
+   <div class="card"><div class="row"><h3>1 · Choose chapters</h3><span class="sp"></span><div class="seg"><button data-m="chapter" class="${P.mode==="chapter"?"on":""}">By chapter</button><button data-m="topic" class="${P.mode==="topic"?"on":""}">By topic</button><button data-m="point" class="${P.mode==="point"?"on":""}">By spec point</button></div></div>
+    <div class="xs mute" style="margin-top:6px">Tick as many chapters as you like; questions are drawn from all of them.</div><div class="row gap6" style="margin:6px 0 0"><button class="btn ghost sm" id="selAll">Select every chapter</button><button class="btn ghost sm" id="selNone">Clear all</button></div><input type="search" id="tf" placeholder="Filter chapters…" style="width:100%;margin:10px 0" value="${esc(P.filter)}"><div id="tree" style="max-height:58vh;overflow:auto">${P.mode==="chapter"?chapTree():P.mode==="topic"?tree():pointsTree()}</div></div>
    <div class="col">
     <div class="card"><h3>…or describe what you struggle with</h3><p class="small mute">e.g. ${Subject.get()==="maths"?"“I struggle with integration by parts, especially choosing which part to differentiate.”":"“I struggle with finding the roots of complex polynomial equations, particularly when using De Moivre's theorem.”"} The AI picks matching specification subtopics (only from your specification).</p><textarea id="wk" placeholder="Describe the difficulty…">${esc(P.note)}</textarea>
      <div class="row" style="margin-top:8px"><button class="btn sec" id="find" ${AI.ok?"":"disabled"}>Find relevant topics</button>${AI.ok?"":`<span class="xs mute">AI isn't available in this view; pick topics from the list instead.</span>`}</div><div id="found" style="margin-top:10px"></div></div>
@@ -60,9 +67,13 @@ Views.practice=async (c,arg)=>{
     <div class="card hl"><div class="small" id="psum"></div><div id="pchips" style="margin:8px 0"></div><button class="btn" id="go" style="width:100%">Start practice session</button></div>
    </div></div>`;
   const tf=$("#tf",c);tf.addEventListener("input",()=>{P.filter=tf.value;const q=tf.value.toLowerCase();$$("[data-f]",c).forEach(el=>el.style.display=!q||el.dataset.f.includes(q)?"":"none");if(q)$$("#tree details",c).forEach(d=>d.open=true)});tf.dispatchEvent(new Event("input"));
+  on(c,"click","[data-bk-all],[data-bk-none]",(e,t)=>{e.preventDefault();e.stopPropagation();const all=t.hasAttribute("data-bk-all");bkSecs(t.dataset.bkAll||t.dataset.bkNone).forEach(s=>all?P.sel.add(s):P.sel.delete(s));render()});
+  $("#selAll",c).onclick=()=>{D.sections.forEach(s=>P.sel.add(s.id));render()};$("#selNone",c).onclick=()=>{P.sel.clear();render()};
   on(c,"click","[data-m]",(e,t)=>{P.mode=t.dataset.m;Views.practice(c)});
   c.addEventListener("change",e=>{const t=e.target;
     if(t.dataset.secCb)t.checked?P.sel.add(t.dataset.secCb):P.sel.delete(t.dataset.secCb);
+    else if(t.dataset.chCb)chMap[t.dataset.chCb].forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
+    else if(t.dataset.bkCb)bkSecs(t.dataset.bkCb).forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
     else if(t.dataset.topicCb)D.topicById[t.dataset.topicCb].sectionIds.forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
     else if(t.dataset.modCb)modSecs(t.dataset.modCb).forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
     else if(t.dataset.ptCb)D.pointById[t.dataset.ptCb].sections.forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
