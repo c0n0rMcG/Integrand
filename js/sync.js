@@ -65,6 +65,7 @@ const Sync=(()=>{
   ["acct","hacct"].forEach(id=>{const a=document.getElementById(id);if(!a)return;
    a.innerHTML=S.user?`<button class="btn sec sm" data-a="acct" title="${esc(S.user.email)}">Account</button>`:`<button class="btn sm" data-a="in">Sign in</button>`;
    a.firstChild.onclick=S.user?accountModal:()=>authModal("in")});
+  try{window.dispatchEvent(new Event("sync-paint"))}catch(e){}
   const p=document.getElementById("syncpill");if(!p)return;
   if(!S.user){p.className="pill w";p.textContent="Saved in this browser";p.title="Not signed in: progress is saved only in this browser. Sign in to keep it across devices.";return}
   const m={syncing:["o","Syncing…"],ok:["g","Synced to account"],offline:["w","Offline, will sync later"],off:["o","Signed in"]}[S.status];
@@ -107,10 +108,12 @@ const Sync=(()=>{
    <p class="small mute" id="astat">${{syncing:"Syncing…",ok:"Everything is saved to your account.",offline:"Can't reach the server right now. Changes are kept on this device and will upload automatically.",off:""}[S.status]}</p>
    <div class="row wrap gap6"><button class="btn sec" id="asyncnow">Sync now</button><button class="btn ghost" id="aout">Sign out</button></div>`,(box,close)=>{
    box.querySelector("#asyncnow").onclick=async()=>{await run();toast(S.status==="ok"?"Synced":"Could not sync")};
-   box.querySelector("#aout").onclick=async()=>{
-    await run();
-    if(S.status!=="ok"&&!(await new Promise(res=>{close();modal(`<h3 style="margin-top:0">Not fully synced</h3><p class="small">Your latest changes haven't reached your account yet. Signing out will remove them from this device. Sign out anyway?</p><div class="row wrap gap6"><button class="btn" id="ky">Sign out anyway</button><button class="btn ghost" id="kn">Cancel</button></div>`,(b2,c2)=>{b2.querySelector("#ky").onclick=()=>{c2();res(true)};b2.querySelector("#kn").onclick=()=>{c2();res(false)}})})))return;
-    close();await signOut()}});
+   box.querySelector("#aout").onclick=()=>{close();signOutFlow()}});
+ }
+ async function signOutFlow(){
+  await run();
+  if(S.status!=="ok"&&!(await new Promise(res=>{modal(`<h3 style="margin-top:0">Not fully synced</h3><p class="small">Your latest changes haven't reached your account yet. Signing out will remove them from this device. Sign out anyway?</p><div class="row wrap gap6"><button class="btn" id="ky">Sign out anyway</button><button class="btn ghost" id="kn">Cancel</button></div>`,(b2,c2)=>{b2.querySelector("#ky").onclick=()=>{c2();res(true)};b2.querySelector("#kn").onclick=()=>{c2();res(false)}})})))return;
+  await signOut();
  }
  async function signOut(){
   clearTimeout(timer);
@@ -143,7 +146,9 @@ const Sync=(()=>{
   paint();
   try{if(!S.user&&!localStorage.getItem(AK)&&!/[?&]code=/.test(location.search)){localStorage.setItem(AK,"1");authModal("up",null,true)}}catch(e){}
  }
- S.init=init;S.ui=paint;S.run=run;S.merge=merge;
+ async function setName(name){if(!sb||!S.user)throw new Error("Not signed in");const {data,error}=await sb.auth.updateUser({data:{full_name:name}});if(error)throw error;if(data&&data.user)S.user=data.user;paint()}
+ async function setPassword(pw){if(!sb||!S.user)throw new Error("Not signed in");const {error}=await sb.auth.updateUser({password:pw});if(error)throw error}
+ S.init=init;S.ui=paint;S.run=run;S.merge=merge;S.authModal=authModal;S.signOutFlow=signOutFlow;S.setName=setName;S.setPassword=setPassword;S.nice=nice;
  return S;
 })();
 window.Sync=Sync;

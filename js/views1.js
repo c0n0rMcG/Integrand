@@ -15,39 +15,7 @@ function setConf(secId,conf){const o=Store.get("topic",secId)||{};Store.put("top
 function bindStatus(root,after){on(root,"change","[data-status]",(e,t)=>{setStatus(t.dataset.status,t.value);after&&after()})}
 
 
-/* ===================== DASHBOARD ===================== */
-Views.dashboard=async c=>{
-  const st=Store.settings,gr=gradesOf();const ov=Perf.overall();const est=Engine.estimate();
-  const secs=D.sections;const covered=secs.filter(s=>Perf.secStatus(s.id)!=="none").length;const mastered=secs.filter(s=>Perf.secStatus(s.id)==="mastered").length;
-  const logs=Store.list("paperlog").filter(x=>x.max);const avgPaper=logs.length?Math.round(logs.reduce((a,x)=>a+x.got/x.max,0)/logs.length*100):null;
-  const mocks=Store.list("mock").sort((a,b)=>(b.date||"").localeCompare(a.date||""));const m=mocks[0];
-  const mins=Perf.revisionMinutes();const wk=Perf.weekly(8);
-  const gsel=k=>`<select data-grade="${k}" style="font-size:22px;font-weight:700;color:var(--green);border:0;padding:0 4px;background:transparent;cursor:pointer"><option value="">–</option>${GRADES.map(g=>`<option ${gr[k]===g?"selected":""}>${g}</option>`).join("")}</select>`;
-  const rec=Engine.recommend();
-  c.innerHTML=`<div class="dash"><div class="hero page-h"><img src="img/logo.png" alt="Integrand"><p>${SC().board}. Everything here is calculated from what you record. Nothing is pre-filled.</p></div>
-  <div class="grid g4 keep2" style="margin-bottom:16px">
-   <div class="card stat"><span class="l">Current working grade</span>${gsel("working")}<span class="xs mute">Your own assessment</span></div>
-   <div class="card stat"><span class="l">Target grade</span>${gsel("target")}<span class="xs mute">What you're aiming for</span></div>
-   <div class="card stat"><span class="l">Predicted grade</span>${gsel("predicted")}<span class="xs mute">Enter your teacher's/own prediction. ${est?`Indicative estimate from your records: <b>${est.grade}</b> (${est.p}%) — not an official prediction.`:"No indicative estimate yet (log a past paper or practise first)."}</span></div>
-   <div class="card stat"><span class="l">Latest mock result</span>${m?`<span class="v">${m.max?Math.round(100*m.got/m.max)+"%":"–"}${m.grade?` <span class="pill g">${esc(m.grade)}</span>`:""}</span><span class="xs mute">${esc(m.name||"Mock")} · ${esc(m.date||"")} · ${m.got}/${m.max}</span>`:`<span class="mute small">None recorded</span>`}<button class="btn sec sm" data-act="mock" style="align-self:flex-start;margin-top:6px">${m?"Add another":"Add mock result"}</button></div>
-  </div>
-  <div class="grid g3" style="margin-bottom:16px">
-   <div class="card"><h3>Specification covered</h3><div class="stat"><span class="v">${pct(covered,secs.length)}%</span><span class="l">${covered} of ${secs.length} textbook subtopics started</span></div><div style="margin-top:8px">${UI.bar(pct(covered,secs.length))}</div><div class="xs mute" style="margin-top:6px">“Covered” = marked anything other than Not started.</div></div>
-   <div class="card"><h3>Topics mastered</h3><div class="stat"><span class="v">${mastered}</span><span class="l">of ${secs.length} subtopics marked Mastered</span></div><div style="margin-top:8px">${UI.bar(pct(mastered,secs.length))}</div></div>
-   <div class="card"><h3>Past papers</h3><div class="row gap16"><div class="stat"><span class="v">${logs.length}</span><span class="l">completed (logged)</span></div><div class="stat"><span class="v">${avgPaper==null?"–":avgPaper+"%"}</span><span class="l">average score</span></div></div><div class="xs mute" style="margin-top:6px">Log scores on the Past Papers page.</div></div>
-  </div>
-  <div class="grid g2" style="margin-bottom:16px">
-   <div class="card"><div class="row"><h3>Weekly revision activity</h3><span class="sp"></span><span class="small mute">Total revision time: <b>${Math.floor(mins/60)}h ${mins%60}m</b></span></div><div style="margin-top:14px">${UI.vbars(wk.map(w=>({v:w.min,label:w.label})),v=>Math.round(v)+"m")}</div><div class="xs mute" style="margin-top:8px">Minutes per week: practice time on questions you complete, plus reading time in the textbook reader and anything you log manually. <a href="#" data-act="logtime">Log revision time</a></div></div>
-   <div class="card"><h3>Overall practice accuracy</h3>${ov.max?`<div class="stat"><span class="v">${ov.p}%</span><span class="l">${ov.got}/${ov.max} marks across ${Perf.attempts().length} questions</span></div>${UI.bar(ov.p,UI.perfCls(ov.p))}`:`<div class="empty small" style="margin-top:8px">No practice recorded yet. <a href="#practice">Start a practice session</a>.</div>`}</div>
-  </div>
-  <h2 style="margin:22px 0 12px">Recommended next steps</h2>
-  <div id="recs" class="grid gauto">${rec.length?rec.map((r,i)=>`<div class="card"><span class="pill ${r.type==="Weak topic"?"r":r.type==="Past paper"?"g":"w"}">${r.type}</span><h3 style="margin:8px 0 4px">${esc(r.title)}</h3><p class="small mute">${esc(r.why)}</p><button class="btn sec sm" data-rec="${i}">${esc(r.action[0])}</button></div>`).join(""):`<div class="empty" style="grid-column:1/-1">Recommendations appear once you have something recorded. To begin: mark how confident you are on each topic in the <a href="#spec">Specification</a>, or run a first <a href="#practice">practice session</a>.</div>`}</div></div>`;
-  on(c,"change","[data-grade]",(e,t)=>{Store.saveSettings({[gradesKey()]:{...gradesOf(),[t.dataset.grade]:t.value}});toast("Saved")});
-  on(c,"click","[data-rec]",(e,t)=>rec[+t.dataset.rec].action[1]());
-  on(c,"click","[data-act]",(e,t)=>{e.preventDefault();if(t.dataset.act==="mock")mockModal();else if(t.dataset.act==="logtime")timeModal()});
-  function mockModal(){modal(`<h3>Add mock result</h3><div class="col" style="margin-top:12px"><input type="text" id="mn" placeholder="Name (e.g. Paper 1 mock)"><input type="text" id="md" value="${today()}"><div class="row"><input type="number" id="mg" placeholder="Marks" style="width:100px"><span>/</span><input type="number" id="mx" value="75" style="width:100px"></div><select id="mgr"><option value="">Grade awarded (optional)</option>${GRADES.map(g=>`<option>${g}</option>`).join("")}</select><div class="row"><span class="sp"></span><button class="btn" id="ms">Save</button></div></div>`,(m,close)=>{$("#ms",m).onclick=()=>{const got=+$("#mg",m).value,max=+$("#mx",m).value;if(!(max>0)||got<0||got>max){toast("Check the marks");return}Store.put("mock",uid("m_"),{name:$("#mn",m).value,date:$("#md",m).value,got,max,grade:$("#mgr",m).value});close();route()}})}
-  function timeModal(){modal(`<h3>Log revision time</h3><p class="small mute">For revision away from this site (e.g. paper-and-pen work).</p><div class="col"><input type="number" id="lm" placeholder="Minutes"><input type="text" id="ln" placeholder="What did you revise? (optional)"><div class="row"><span class="sp"></span><button class="btn" id="ls">Save</button></div></div>`,(m,close)=>{$("#ls",m).onclick=()=>{const v=+$("#lm",m).value;if(!(v>0))return;Store.put("rlog",uid("r_"),{ts:Date.now(),minutes:v,kind:"manual",note:$("#ln",m).value});close();route()}})}
-};
+/* Dashboard and Account views live in js/dash.js */
 
 /* ===================== TEXTBOOK LIBRARY ===================== */
 const COVER={CP1:"var(--green)",CP2:"var(--green-d)",FM1:"var(--green)",FS1:"var(--green-d)",PY1:"var(--green)",PY2:"var(--green-d)",AY1:"var(--green)",AY2:"var(--green-d)"};

@@ -21,6 +21,7 @@ const ICONS={
  weak:'<svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
  prog:'<svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/></svg>',
  set:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
  search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
  menu:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
  more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
@@ -176,7 +177,7 @@ const Perf={
 /* ---------- router & shell ---------- */
 const Views={};
 const NAVC=new Proxy({},{get:()=>"var(--green)"});
-const NAV=[["dashboard","Dashboard","dash"],["library","Textbook Library","book"],["practicehub","Practice","practice",1],["materials","Exam Materials","paper"],["weaknesses","Progress","weak",1],["preferences","Settings","set"]];
+const NAV=[["dashboard","Dashboard","dash"],["library","Textbook Library","book"],["practicehub","Practice","practice",1],["materials","Exam Materials","paper"],["weaknesses","Progress","weak",1],["preferences","Settings","set"],["account","Account","user"]];
 let cur={view:null,arg:null};
 const leave=[];function onLeave(fn){leave.push(fn)}
 function parseHash(){const h=(location.hash||"").replace(/^#/,"");if(!h)return {view:"home",arg:null};const i=h.indexOf("-");return i<0?{view:h,arg:null}:{view:h.slice(0,i),arg:h.slice(i+1)}}
@@ -187,8 +188,8 @@ async function route(){
   while(leave.length)try{leave.pop()()}catch(e){console.warn(e)}
   const {view,arg}=parseHash();const v=Views[view]?view:"dashboard";cur={view:v,arg};
   document.body.dataset.subject=Subject.get();Theme.apply();document.body.classList.toggle("is-home",v==="home");
-  $$("#subjsw button").forEach(b=>b.classList.toggle("on",b.dataset.s===Subject.get()));const sp=$("#subjpill");if(sp)sp.textContent=SUBJ[Subject.get()].short;
-  $$("#side .nav a,#bnav a").forEach(a=>a.classList.toggle("on",a.dataset.v===viewOf(v)));
+  $$("#subjsw button").forEach(b=>b.classList.toggle("on",b.dataset.s===Subject.get()));$$("#subjsw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===Subject.get()));
+  $$("#nav2 a").forEach(a=>{const o=a.dataset.v===viewOf(v);a.classList.toggle("on",o);if(o)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
   $("#sres").classList.add("hide");
   const c=$("#content");c.style.animation="none";void c.offsetWidth;c.style.animation="";
   c.innerHTML='<div class="mute"><span class="spin"></span> Loading…</div>';
@@ -197,14 +198,17 @@ async function route(){
   if(typeof subtabs==="function")subtabs(v);typeset(c);
 }
 function shell(){
-  const nav=NAV.map(([v,l,i,k])=>`<a href="#${v}" data-v="${v}" style="--c:${NAVC[v]||"#16834A"}" class="${k?"key":""}" title="${l}">${ic(i)}<span class="lbl">${l}</span></a>`).join("");
-  const bn=[["dashboard","Home","dash"],["practicehub","Practice","practice"],["materials","Materials","paper"],["weaknesses","Progress","weak"]].map(([v,l,i])=>`<a href="#${v}" data-v="${v}">${ic(i)}${l}</a>`).join("")+`<a href="#" id="morebtn" data-v="more">${ic("more")}More</a>`;
-  $("#app").innerHTML=`<aside id="side"><a class="brand" href="#home" title="Integrand home"><img class="brand-full lbl" src="img/logo.png" alt="Integrand"><img class="brand-ico" src="img/icon.png" alt="Integrand"></a><div id="subjsw" class="subjsw lbl" role="group" aria-label="Subject"><button data-s="maths">A-Level Maths</button><button data-s="fm">Further Maths</button></div><nav class="nav">${nav}</nav><button id="toggle">${ic("collapse")}<span class="lbl small">Collapse</span></button></aside>
-  <div id="main"><div id="top"><a href="#home" class="top-logo" title="Integrand home"><img src="img/icon.png" alt="Integrand"></a><a href="#home" id="subjpill" class="subjpill" title="Change subject"></a><div id="gsearch">${ic("search")}<input id="gq" type="search" placeholder="Search textbooks, topics, spec points, past questions, mark schemes…" autocomplete="off"><div id="sres" class="hide"></div></div><span class="pill ${Store.mode==="cloud"?"g":"w"}" id="syncpill" title="${Store.mode==="cloud"?"Your progress is saved to your account":"Not signed in: progress is saved only in this browser"}">${Store.mode==="cloud"?"Saved to account":"Saved in this browser"}</span><span id="acct"></span></div><div id="gtabs"></div><main id="content"></main></div><nav id="bnav">${bn}</nav>`;
-  $("#toggle").onclick=()=>{$("#app").classList.toggle("collapsed");Store.saveSettings({ui:{...(Store.settings.ui||{}),collapsed:$("#app").classList.contains("collapsed")}})};
-  if(Store.settings.ui&&Store.settings.ui.collapsed)$("#app").classList.add("collapsed");
-  $("#morebtn").onclick=e=>{e.preventDefault();const ex=$(".moresheet");if(ex){ex.remove();return}const d=document.createElement("div");d.className="moresheet";d.innerHTML=`<a href="#home">${ic("dash")}Change subject</a>`+NAV.filter(n=>!["dashboard","practicehub","materials","weaknesses"].includes(n[0])).map(([v,l,i])=>`<a href="#${v}">${ic(i)}${l}</a>`).join("");d.onclick=()=>d.remove();document.body.appendChild(d)};
-  $("#subjsw").onclick=e=>{const b=e.target.closest("button");if(!b)return;Subject.set(b.dataset.s);if(cur.view==="home"||NAVVIEWS.includes(cur.view))go("dashboard");route()};
+  const nav=NAV.map(([v,l])=>`<a href="#${v}" data-v="${v}">${l}</a>`).join("");
+  $("#app").innerHTML=`<div id="main"><header id="hdr"><a class="hd-brand" href="#home" title="Integrand home"><img src="img/logo.png" alt="Integrand"></a>
+   <div class="hd-center"><div id="subjsw" class="subjsw" role="group" aria-label="Subject"><button data-s="maths" aria-pressed="false">Mathematics</button><button data-s="fm" aria-pressed="false">Further Mathematics</button></div>
+   <nav id="nav2" class="nav2" aria-label="Main">${nav}</nav></div>
+   <div class="hd-right"><div id="gsearch">${ic("search")}<input id="gq" type="search" placeholder="Search…" aria-label="Search textbooks, topics, spec points, past questions and mark schemes" autocomplete="off"><div id="sres" class="hide"></div></div><span class="pill ${Store.mode==="cloud"?"g":"w"}" id="syncpill" role="link" tabindex="0" title="${Store.mode==="cloud"?"Your progress is saved to your account":"Not signed in: progress is saved only in this browser"}">${Store.mode==="cloud"?"Saved to account":"Saved in this browser"}</span><span id="acct"></span></div></header><div id="gtabs"></div><main id="content"></main></div>`;
+  const sp=$("#syncpill");sp.onclick=()=>go("account");sp.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go("account")}};
+  // switching subject keeps you on the same tab; pages that belong to one subject's content go to that tab's start page
+  $("#subjsw").onclick=e=>{const b=e.target.closest("button");if(!b)return;const was=Subject.get();Subject.set(b.dataset.s);
+   if(was===b.dataset.s)return;
+   const to=({book:"library",paper:"papers",topic:"spec"})[cur.view]||cur.view;
+   if(cur.view==="home"||!Views[to])go("dashboard");else if(to!==cur.view||cur.arg)go(to);else route()};
   initSearch();if(window.Sync)Sync.ui();
 }
 window.addEventListener("hashchange",()=>{$$(".moresheet").forEach(x=>x.remove());route()});
