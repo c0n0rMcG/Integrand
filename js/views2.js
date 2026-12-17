@@ -91,7 +91,7 @@ Views.progress=async c=>{
 /* ===================== SETTINGS ===================== */
 Views.preferences=async c=>{
   const cfg=Cfg();const flags=Store.list("flag").filter(f=>f.bookmark||f.flag);
-  const cap=[["Account storage",Store.mode==="cloud","Progress is saved to your account (artifact database), so it follows you across devices.",`Not signed in (or storage unavailable): progress is saved only in this browser (localStorage).`],
+  const cap=[["Account storage",Store.mode==="cloud"||!!(window.Sync&&Sync.user),"Progress is saved to your account, so it follows you across devices.",`Not signed in: progress is saved only in this browser. Use Sign in at the top to keep it across devices.`],
    ["AI question generation, marking & topic matching",AI.ok,"Available (uses Claude via the page's sample capability; you may be asked to approve the first use).","Unavailable in this view. Practice uses authentic past-paper questions only."],
    ["PDF access (textbooks, papers, mark schemes)",!!PDFX.files,"The project's PDFs are readable.","Not reachable in this view: PDF viewing needs a signed-in project member."],
    ["Maths input editor (MathLive)",!!window.customElements.get("math-field"),"Loaded.","Not loaded (needs internet); a plain text box is used."],

@@ -116,7 +116,7 @@ const qLabel=q=>{const p=DSof(q).paperById[q.paperId];return `${p.series} ${p.co
 
 /* ---------- storage: artifact db (per signed-in person) with localStorage fallback ---------- */
 const LSK="fmrev-v1";
-const Store={mode:"local",uid:null,db:null,ready:false,kinds:["topic","attempt","session","weak","aiq","flag","paperlog","mock","rlog","pathway","madasrev"],force:null,dd:{fm:{},maths:{}},settings:{},
+const Store={mode:"local",uid:null,db:null,ready:false,kinds:["topic","attempt","session","weak","aiq","flag","paperlog","mock","rlog","pathway","madasrev"],force:null,meta:{del:{},sk:{}},dd:{fm:{},maths:{}},settings:{},
  // Records are kept per subject: Further Maths in the original collections, Maths in collections prefixed "m_".
  get d(){return this.dd[this.force||Subject.get()]||this.dd.fm},
  _col(sub,k){return sub==="maths"?`m_${k}`:k},
@@ -124,6 +124,7 @@ const Store={mode:"local",uid:null,db:null,ready:false,kinds:["topic","attempt",
   ["fm","maths"].forEach(sub=>this.kinds.forEach(k=>this.dd[sub][k]={}));
   let local={};try{local=JSON.parse(localStorage.getItem(LSK)||"{}")}catch(e){}
   const lsub=sub=>sub==="maths"?(local.dm||{}):(local.d||{});
+  this.meta={del:(local.t&&local.t.del)||{},sk:(local.t&&local.t.sk)||{}};
   try{
    const user=await Promise.race([claude.use("user"),sleep(6000).then(()=>null)]);
    const db=await Promise.race([claude.use("db"),sleep(6000).then(()=>null)]);
@@ -142,14 +143,14 @@ const Store={mode:"local",uid:null,db:null,ready:false,kinds:["topic","attempt",
   if(this.mode==="local"){["fm","maths"].forEach(sub=>this.kinds.forEach(k=>this.dd[sub][k]=lsub(sub)[k]||{}));this.settings=local.settings||{}}
   this.ready=true;
  },
- _flush(){if(this.mode!=="local")return;clearTimeout(this._t);this._t=setTimeout(()=>{try{localStorage.setItem(LSK,JSON.stringify({d:this.dd.fm,dm:this.dd.maths,settings:this.settings}))}catch(e){}},200)},
+ _flush(){if(this.mode!=="local")return;clearTimeout(this._t);this._t=setTimeout(()=>{try{localStorage.setItem(LSK,JSON.stringify({d:this.dd.fm,dm:this.dd.maths,settings:this.settings,t:this.meta}))}catch(e){}if(this.onChange)this.onChange()},200)},
  list(k){return Object.values(this.d[k])},get(k,id){return this.d[k][id]},
- _put(sub,k,id,o){o={...o,id};this.dd[sub][k][id]=o;if(this.mode==="cloud"){this.db.doc(`data/users/${this.uid}/lists/${this._col(sub,k)}/${id}`).set(JSON.parse(JSON.stringify(o))).catch(e=>toast("Could not save: "+(e.message||e)))}else this._flush();return o},
+ _put(sub,k,id,o){o={...o,id};if(this.mode!=="cloud"){o._u=Date.now();delete this.meta.del[`${sub}/${k}/${id}`]}this.dd[sub][k][id]=o;if(this.mode==="cloud"){this.db.doc(`data/users/${this.uid}/lists/${this._col(sub,k)}/${id}`).set(JSON.parse(JSON.stringify(o))).catch(e=>toast("Could not save: "+(e.message||e)))}else this._flush();return o},
  put(k,id,o){return this._put(this.force||Subject.get(),k,id,o)},
- _del(sub,k,id){delete this.dd[sub][k][id];if(this.mode==="cloud"){this.db.doc(`data/users/${this.uid}/lists/${this._col(sub,k)}/${id}`).delete().catch(()=>{})}else this._flush()},
+ _del(sub,k,id){delete this.dd[sub][k][id];if(this.mode!=="cloud")this.meta.del[`${sub}/${k}/${id}`]=Date.now();if(this.mode==="cloud"){this.db.doc(`data/users/${this.uid}/lists/${this._col(sub,k)}/${id}`).delete().catch(()=>{})}else this._flush()},
  del(k,id){this._del(this.force||Subject.get(),k,id)},
- saveSettings(patch){this.settings={...this.settings,...patch};if(this.mode==="cloud"){clearTimeout(this._st);this._st=setTimeout(()=>this.db.doc(`data/users/${this.uid}/settings`).set(JSON.parse(JSON.stringify({...this.settings,_imported:true}))).catch(e=>toast("Could not save settings")),400)}else this._flush()},
- async wipe(){for(const sub of ["fm","maths"])for(const k of this.kinds){for(const id of Object.keys(this.dd[sub][k]))this._del(sub,k,id)}this.settings={};if(this.mode==="cloud"){await this.db.doc(`data/users/${this.uid}/settings`).delete().catch(()=>{})}else{localStorage.removeItem(LSK)}}
+ saveSettings(patch){this.settings={...this.settings,...patch};if(this.mode!=="cloud"){const n=Date.now();Object.keys(patch).forEach(k=>this.meta.sk[k]=n)}if(this.mode==="cloud"){clearTimeout(this._st);this._st=setTimeout(()=>this.db.doc(`data/users/${this.uid}/settings`).set(JSON.parse(JSON.stringify({...this.settings,_imported:true}))).catch(e=>toast("Could not save settings")),400)}else this._flush()},
+ async wipe(){for(const sub of ["fm","maths"])for(const k of this.kinds){for(const id of Object.keys(this.dd[sub][k]))this._del(sub,k,id)}this.settings={};if(this.mode==="cloud"){await this.db.doc(`data/users/${this.uid}/settings`).delete().catch(()=>{})}else{this.meta.sk={_wipe:Date.now()};this._flush()}}
 };
 async function db_get(ref){const s=await ref.get();return s.exists?s.data():null}
 const gradesOf=()=>Store.settings[Subject.get()==="maths"?"grades_m":"grades"]||{};
@@ -199,12 +200,12 @@ function shell(){
   const nav=NAV.map(([v,l,i,k])=>`<a href="#${v}" data-v="${v}" style="--c:${NAVC[v]||"#16834A"}" class="${k?"key":""}" title="${l}">${ic(i)}<span class="lbl">${l}</span></a>`).join("");
   const bn=[["dashboard","Home","dash"],["practicehub","Practice","practice"],["materials","Materials","paper"],["weaknesses","Progress","weak"]].map(([v,l,i])=>`<a href="#${v}" data-v="${v}">${ic(i)}${l}</a>`).join("")+`<a href="#" id="morebtn" data-v="more">${ic("more")}More</a>`;
   $("#app").innerHTML=`<aside id="side"><a class="brand" href="#home" title="Integrand home"><img class="brand-full lbl" src="img/logo.png" alt="Integrand"><img class="brand-ico" src="img/icon.png" alt="Integrand"></a><div id="subjsw" class="subjsw lbl" role="group" aria-label="Subject"><button data-s="maths">A-Level Maths</button><button data-s="fm">Further Maths</button></div><nav class="nav">${nav}</nav><button id="toggle">${ic("collapse")}<span class="lbl small">Collapse</span></button></aside>
-  <div id="main"><div id="top"><a href="#home" class="top-logo" title="Integrand home"><img src="img/icon.png" alt="Integrand"></a><a href="#home" id="subjpill" class="subjpill" title="Change subject"></a><div id="gsearch">${ic("search")}<input id="gq" type="search" placeholder="Search textbooks, topics, spec points, past questions, mark schemes…" autocomplete="off"><div id="sres" class="hide"></div></div><span class="pill ${Store.mode==="cloud"?"g":"w"}" id="syncpill" title="${Store.mode==="cloud"?"Your progress is saved to your account":"Not signed in: progress is saved only in this browser"}">${Store.mode==="cloud"?"Saved to account":"Saved in this browser"}</span></div><div id="gtabs"></div><main id="content"></main></div><nav id="bnav">${bn}</nav>`;
+  <div id="main"><div id="top"><a href="#home" class="top-logo" title="Integrand home"><img src="img/icon.png" alt="Integrand"></a><a href="#home" id="subjpill" class="subjpill" title="Change subject"></a><div id="gsearch">${ic("search")}<input id="gq" type="search" placeholder="Search textbooks, topics, spec points, past questions, mark schemes…" autocomplete="off"><div id="sres" class="hide"></div></div><span class="pill ${Store.mode==="cloud"?"g":"w"}" id="syncpill" title="${Store.mode==="cloud"?"Your progress is saved to your account":"Not signed in: progress is saved only in this browser"}">${Store.mode==="cloud"?"Saved to account":"Saved in this browser"}</span><span id="acct"></span></div><div id="gtabs"></div><main id="content"></main></div><nav id="bnav">${bn}</nav>`;
   $("#toggle").onclick=()=>{$("#app").classList.toggle("collapsed");Store.saveSettings({ui:{...(Store.settings.ui||{}),collapsed:$("#app").classList.contains("collapsed")}})};
   if(Store.settings.ui&&Store.settings.ui.collapsed)$("#app").classList.add("collapsed");
   $("#morebtn").onclick=e=>{e.preventDefault();const ex=$(".moresheet");if(ex){ex.remove();return}const d=document.createElement("div");d.className="moresheet";d.innerHTML=`<a href="#home">${ic("dash")}Change subject</a>`+NAV.filter(n=>!["dashboard","practicehub","materials","weaknesses"].includes(n[0])).map(([v,l,i])=>`<a href="#${v}">${ic(i)}${l}</a>`).join("");d.onclick=()=>d.remove();document.body.appendChild(d)};
   $("#subjsw").onclick=e=>{const b=e.target.closest("button");if(!b)return;Subject.set(b.dataset.s);if(cur.view==="home"||NAVVIEWS.includes(cur.view))go("dashboard");route()};
-  initSearch();
+  initSearch();if(window.Sync)Sync.ui();
 }
 window.addEventListener("hashchange",()=>{$$(".moresheet").forEach(x=>x.remove());route()});
 

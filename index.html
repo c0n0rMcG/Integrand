@@ -21,6 +21,7 @@ if(typeof window.claude==="undefined"){window.claude={use:async()=>null}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/contrib/auto-render.min.js" onload="window.__katexRes()" onerror="window.__katexRes()"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathlive@0.101.0/dist/mathlive.min.js" defer onload="try{MathfieldElement.soundsDirectory=null}catch(e){}"></script>
 <script src="vendor/pdf.min.js"></script>
+<script src="vendor/supabase.js"></script>
 <script src="js/core.js"></script>
 <script src="js/pdfx.js"></script>
 <script src="js/ai.js"></script>
@@ -31,10 +32,11 @@ if(typeof window.claude==="undefined"){window.claude={use:async()=>null}}
 <script src="js/views2.js"></script>
 <script src="js/home.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/sync.js"></script>
 <script>
 (async()=>{
   try{
-    await loadData();await Store.init();shell();route();
+    await loadData();await Store.init();shell();route();try{Sync.init()}catch(e){console.warn(e)}
     AI.init().then(()=>{});PDFX.init().then(()=>{});
   }catch(e){document.getElementById("app").innerHTML='<div style="padding:40px"><b>Could not start.</b><br>'+(e.message||e)+'</div>';console.error(e)}
 })();

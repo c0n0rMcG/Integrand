@@ -25,7 +25,7 @@ Views.home=async c=>{
     <p class="sc-sub">${s==="fm"?"Core Pure, Further Mechanics, Further Statistics":"Pure, Statistics and Mechanics"} · Edexcel ${s==="fm"?"9FM0":"9MA0"}</p>
     <div class="sc-info"><div><ul>${HOME_POINTS[s].map(x=>`<li>${x}</li>`).join("")}</ul></div></div>
     <div class="sc-act"><button class="sc-go" data-enter="${s}">Enter ${SUBJ[s].name} →</button><button class="sc-more" data-more="${s}" aria-expanded="false">What's included</button></div></section>`;
-  c.innerHTML=`<div class="home"><button class="h-theme" id="hth" title="Light or dark mode" aria-label="Switch between light and dark mode"></button><div class="h-glyphs" aria-hidden="true"><span>∫</span><span>π</span><span>∑</span><span>√</span><span>θ</span><span>∞</span><span>dx</span><span>Δ</span></div>
+  c.innerHTML=`<div class="home"><span id="hacct" style="position:absolute;top:4px;right:52px;z-index:2;display:flex;gap:8px;align-items:center"></span><button class="h-theme" id="hth" title="Light or dark mode" aria-label="Switch between light and dark mode"></button><div class="h-glyphs" aria-hidden="true"><span>∫</span><span>π</span><span>∑</span><span>√</span><span>θ</span><span>∞</span><span>dx</span><span>Δ</span></div>
    <div class="h-stage">${card("maths")}<div class="h-logo"><img src="img/logo.png" alt="Integrand"><p class="h-tag">Your number <span class="eul" aria-label="negative e to the i pi">&minus;e<sup><i>i</i>&pi;</sup></span> for A-Level Mathematics and Further Mathematics revision.</p></div>${card("fm")}</div>
    <div class="h-tools"><div class="ht-h">Tools for both qualifications</div>
     <div class="ht-row">
@@ -34,7 +34,7 @@ Views.home=async c=>{
      <div class="ht-card off" aria-disabled="true"><b>More tools</b><span>Calculators and study utilities.</span><i>Coming soon</i></div>
     </div></div></div>`;
   const eul=$(".eul",c);window.__katexReady.then(()=>{try{if(window.katex)katex.render("-e^{i\\pi}",eul,{throwOnError:false})}catch(e){}});
-  const hth=$("#hth",c);const paint=()=>{hth.textContent=Theme.eff()==="dark"?"☀":"☾"};paint();hth.onclick=()=>{Theme.set(Theme.eff()==="dark"?"light":"dark");paint()};
+  if(window.Sync)Sync.ui();const hth=$("#hth",c);const paint=()=>{hth.textContent=Theme.eff()==="dark"?"☀":"☾"};paint();hth.onclick=()=>{Theme.set(Theme.eff()==="dark"?"light":"dark");paint()};
   on(c,"click","[data-enter]",(e,t)=>{e.stopPropagation();enterSubject(t.dataset.enter)});
   on(c,"click","[data-more]",(e,t)=>{e.stopPropagation();const sc=t.closest(".scard");const o=sc.classList.toggle("open");t.setAttribute("aria-expanded",o);$$(".scard",c).forEach(x=>{if(x!==sc){x.classList.remove("open");$("[data-more]",x).setAttribute("aria-expanded","false")}})});
   on(c,"click",".scard",(e,t)=>{if(!touch)enterSubject(t.dataset.s)});
