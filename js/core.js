@@ -98,7 +98,7 @@ const madasUsable=q=>{const r=Store.dd[q._s]&&Store.dd[q._s].madasrev?(Store.dd[
 let _lastSubj=null;
 function useSubject(){const s=Subject.get();const d=DS[s]||DS.fm;
   if(_lastSubj&&_lastSubj!==s){ // switching subject: drop selections that belong to the other subject's data
-   try{P.sel=new Set();P.cfg.years=null;P.session=null;P.found=null;P.pathway=null;P.note="";Object.assign(PF,{mod:"",year:"",type:"",topic:"",q:""})}catch(e){}
+   try{P.cfg.years=null;P.session=null;P.found=null;P.pathway=null;P.note="";Object.assign(PF,{mod:"",year:"",type:"",topic:"",q:""})}catch(e){}
   }
   _lastSubj=s;Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,d);SIDX=null}
 const hasData=()=>!!DS[Subject.get()];
