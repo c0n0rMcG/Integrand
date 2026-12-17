@@ -113,7 +113,7 @@ async function buildRandom(c){
   if(!items.length){msg(`<span style="color:var(--bad)">No questions could be prepared for these settings. ${notes.concat(lacks).map(esc).join(" ")}</span>`);$("#rGo",c).disabled=false;return}
   notes.push(...lacks);
   const order=shuffle(items);
-  P.session={id:uid("s_"),running:true,items:order,i:0,t0:Date.now(),cfg,notes,secs:[...new Set(order.flatMap(x=>x.q.secIds||[]))],pathway:null,mixed:subs.length>1,random:true,
+  P.session={id:uid("s_"),running:true,open:true,subj:Subject.get(),items:order,i:0,t0:Date.now(),cfg,notes,secs:[...new Set(order.flatMap(x=>x.q.secIds||[]))],pathway:null,mixed:subs.length>1,random:true,
     totalMarks:order.reduce((a,x)=>a+(x.kind==="past"?x.q.marks:x.kind==="madas"?2:x.q.totalMarks),0)};
   order.filter(x=>x.live).forEach(x=>{const q=x.q;const sub=q._s;const sv=Subject.ov;Subject.ov=sub;let p;try{p=AI.verify(q)}finally{Subject.ov=sv}p.then(v=>{q.verify=v;if(v.ok){Store.force=sub;try{Store.put("aiq",q.id,q)}finally{Store.force=null}}const el=document.getElementById("vp-"+q.id);if(el)el.innerHTML=vpill(q)})});
   go("practice");

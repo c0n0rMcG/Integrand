@@ -9,7 +9,7 @@ function hubOf(v){for(const [h,g] of Object.entries(HUBS))if(v===h||g.views[v])r
 function subtabs(v){
   const el=document.getElementById("gtabs");if(!el)return;
   const h=hubOf(v);const g=h&&HUBS[h];
-  if(!g||v==="practicehub"||v==="materials"||(v==="practice"&&P.session&&P.session.running)){el.innerHTML="";return}
+  if(!g||v==="practicehub"||v==="materials"||(v==="practice"&&P.session&&P.session.running&&P.session.open)){el.innerHTML="";return}
   const act=g.views[v];
   el.innerHTML=`<div class="gtabs">${g.tabs.map(([k,l])=>`<a href="#${k}" class="${k===act?"on":""}">${l}</a>`).join("")}</div>`}
 Views.practicehub=async c=>{

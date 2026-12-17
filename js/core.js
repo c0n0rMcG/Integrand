@@ -217,7 +217,10 @@ window.addEventListener("hashchange",()=>{$$(".moresheet").forEach(x=>x.remove()
 let SIDX=null;
 function buildSearchIndex(){
   const rows=[];
-  D.books.forEach(b=>{b.items.forEach(i=>{if(i.kind==="other"&&!/exercise|practice|appendix/i.test(i.title))return;rows.push({g:"Textbook chapters & sections",t:`${b.code} ${i.num?i.num+" ":""}${i.title}`,s:`${b.module}${i.printed?" · p."+i.printed:""}`,go:["book",`${b.code}-${i.pdf}`]})})});
+  D.books.forEach(b=>{b.items.forEach(i=>{if(i.kind==="other"&&!/exercise|practice|appendix/i.test(i.title))return;rows.push({g:i.kind==="chapter"?"Textbook chapters":"Textbook sections",ti:i.title.toLowerCase(),t:`${b.code} ${i.num?i.num+" ":""}${i.title}`,s:`${b.module}${i.printed?" · p."+i.printed:""}`,go:["book",`${b.code}-${i.pdf}`]})})});
+  // chapters of the other subject too (e.g. Vectors in Pure 1, Pure 2 and Core Pure 1), tagged so a click switches subject
+  Object.keys(DS).filter(s=>s!==Subject.get()&&DS[s]&&DS[s].books).forEach(s=>DS[s].books.forEach(b=>b.items.forEach(i=>{if(i.kind!=="chapter")return;
+    rows.push({g:"Textbook chapters",o:1,ti:i.title.toLowerCase(),t:`${b.code} ${i.num?i.num+" ":""}${i.title}`,s:`${(SUBJ[s]||{}).short||s} · ${b.module}${i.printed?" · p."+i.printed:""}`,go:["book",`${b.code}-${i.pdf}`],sub:s})})));
   D.spec.modules.forEach(m=>m.topics.forEach(t=>{rows.push({g:"Topics",t:`${m.name} · ${t.name}`,s:`${t.points.length} specification points`,go:["topic",t.id]});t.points.forEach(p=>rows.push({g:"Specification points",t:`${p.ref}  ${p.content}`,s:t.name,go:["topic",t.id],x:p.guidance}))}));
   D.sections.forEach(s=>rows.push({g:"Topics",t:`${s.book} ${s.num} ${s.title}`,s:`Subtopic · ${s.chapter}`,go:["topic",s.topic],x:s.specRefs.join(" ")}));
   D.papers.forEach(p=>{rows.push({g:"Mark schemes",t:`Mark scheme · ${p.series} ${p.code} ${modName(p.module)}`,s:p.ms,go:["paper",p.id+"-ms"]});
@@ -226,17 +229,18 @@ function buildSearchIndex(){
 }
 function searchRows(q,limit=40){
   if(!SIDX)buildSearchIndex();const toks=q.toLowerCase().split(/\s+/).filter(Boolean);if(!toks.length)return [];
-  const out=[];for(const r of SIDX){let sc=0;for(const t of toks){const i=r.k.indexOf(t);if(i<0){sc=-1;break}sc+=(r.t.toLowerCase().includes(t)?3:1)+(i===0?1:0)}if(sc>0)out.push([sc,r])}
-  out.sort((a,b)=>b[0]-a[0]);return out.slice(0,limit).map(x=>x[1]);
+  const out=[];for(const r of SIDX){let sc=0;for(const t of toks){const i=r.k.indexOf(t);if(i<0){sc=-1;break}sc+=(r.t.toLowerCase().includes(t)?3:1)+(i===0?1:0)}
+    if(sc>0){if(r.ti){const w=q.toLowerCase().trim();if(r.ti===w)sc+=8;else if(r.ti.startsWith(w))sc+=4}out.push([sc,r])}}
+  out.sort((a,b)=>(b[0]-(b[1].o?.5:0))-(a[0]-(a[1].o?.5:0)));return out.slice(0,limit).map(x=>x[1]);
 }
 function initSearch(){
   const inp=$("#gq"),box=$("#sres");let t;
   inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>{const q=inp.value.trim();if(q.length<2){box.classList.add("hide");return}
-    const rows=searchRows(q,60);const groups={};rows.forEach(r=>{(groups[r.g]=groups[r.g]||[]).push(r)});
-    const order=["Topics","Specification points","Textbook chapters & sections","Past paper questions","Mark schemes"];
-    box.innerHTML=rows.length?order.filter(g=>groups[g]).map(g=>`<div class="grp">${g}</div>`+groups[g].slice(0,6).map(r=>`<a href="#${r.go[0]}-${esc(r.go[1])}"><div class="small b">${esc(r.t.length>110?r.t.slice(0,110)+"…":r.t)}</div><div class="xs mute">${esc(r.s||"")}</div></a>`).join("")).join(""):`<div class="grp">No results for “${esc(q)}”</div>`;
+    const rows=searchRows(q,400);const groups={};rows.forEach(r=>{(groups[r.g]=groups[r.g]||[]).push(r)});
+    const order=["Textbook chapters","Textbook sections","Topics","Specification points","Past paper questions","Mark schemes"],cap={"Textbook chapters":12};
+    box.innerHTML=rows.length?order.filter(g=>groups[g]).map(g=>`<div class="grp">${g}</div>`+groups[g].slice(0,cap[g]||6).map(r=>`<a href="#${r.go[0]}-${esc(r.go[1])}"${r.sub?` data-sub="${r.sub}"`:""}><div class="small b">${esc(r.t.length>110?r.t.slice(0,110)+"…":r.t)}</div><div class="xs mute">${esc(r.s||"")}</div></a>`).join("")).join(""):`<div class="grp">No results for “${esc(q)}”</div>`;
     box.classList.remove("hide")},120)});
   document.addEventListener("click",e=>{if(!e.target.closest("#gsearch"))box.classList.add("hide")});
   inp.addEventListener("focus",()=>{if(inp.value.trim().length>=2)box.classList.remove("hide")});
-  box.addEventListener("click",()=>{box.classList.add("hide");inp.blur()});
+  box.addEventListener("click",e=>{const a=e.target.closest("a[data-sub]");if(a){e.preventDefault();const bt=$(`#subjsw button[data-s="${a.dataset.sub}"]`);bt&&bt.click();location.hash=a.getAttribute("href")}box.classList.add("hide");inp.blur()});
 }

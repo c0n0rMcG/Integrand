@@ -41,7 +41,8 @@ function spread(arr,secs){const set=new Set(secs),g={};arr.forEach(q=>{const s=q
 
 /* ---------------- setup view ---------------- */
 Views.practice=async (c,arg)=>{
-  if(P.session&&P.session.running){return runSession(c)}
+  if(P.session&&P.session.running&&P.session.subj&&P.session.subj!==Subject.get())P.session=null; // never carry a session across subjects
+  if(P.session&&P.session.running&&P.session.open){return runSession(c)}
   ensureSel();
   {const host=c;c=document.createElement("div");host.innerHTML="";host.appendChild(c)} // fresh node: listeners from earlier renders of #content must not see this view
   const sub=Subject.get(),hasMad=!!(D.madasReady&&D.madasReady.length);
@@ -99,6 +100,7 @@ Views.practice=async (c,arg)=>{
     const go=$("#go",c);go.disabled=!total;$("#gonote",c).textContent=total?`${autoCount(secs)} questions · ${srcLabel(src)} · ${dlabel(P.cfg.diff)}${P.cfg.timed?" · timed":""}`:"Choose at least one topic to continue";
   }
   c.innerHTML=`<div class="page-h"><div><h1>Topic Practice</h1><p>Pick a module, tick the topics you want, then generate one combined practice set. Your choices stay saved while you switch modules.</p></div></div>
+  ${P.session&&P.session.running?`<div class="note" style="margin-bottom:14px"><b>You have a session in progress</b> (${P.session.items.length} questions, from an earlier selection). The questions below come only from what you select now. <button class="btn sm" id="resume" type="button">Resume it</button> <button class="btn ghost sm" id="discard" type="button">Discard it</button></div>`:""}
   ${P.pathway?`<div class="note" style="margin-bottom:14px"><b>Revision pathway session.</b> Step ${P.pathway.step} of a pathway for your weakness. Settings are pre-filled; adjust if you like.</div>`:""}
   <div class="pk">
    <section class="card pk-left" aria-label="Topic selection">
@@ -118,16 +120,18 @@ Views.practice=async (c,arg)=>{
     <button class="btn pk-go" id="go" type="button">Generate practice set</button><div class="xs mute pk-gn" id="gonote"></div>
    </aside></div>`;
   drawList();
+  {const rs=$("#resume",c),ds=$("#discard",c);if(rs)rs.onclick=()=>{P.session.open=true;route()};if(ds)ds.onclick=()=>{P.session=null;route()}}
   const tf=$("#tf",c);tf.addEventListener("input",()=>{P.filter=tf.value;$("#pklist",c).innerHTML=listHtml();sync()});
   on(c,"click","[data-mod]",(e,t)=>{P.mod[sub]=t.dataset.mod;drawList()});
   c.addEventListener("toggle",e=>{const d=e.target;if(d.classList&&d.classList.contains("pk-ch")&&!P.filter){d.open?P.open.add(d.dataset.key):P.open.delete(d.dataset.key)}},true);
-  on(c,"click","[data-bk-all],[data-bk-none]",(e,t)=>{e.preventDefault();const all=t.hasAttribute("data-bk-all");bkSecs(t.dataset.bkAll||t.dataset.bkNone).forEach(s=>all?P.sel.add(s):P.sel.delete(s));P.countFixed=false;savePsel();sync()});
+  on(c,"click","[data-bk-all],[data-bk-none]",(e,t)=>{e.preventDefault();const all=t.hasAttribute("data-bk-all");bkSecs(t.dataset.bkAll||t.dataset.bkNone).forEach(s=>all?P.sel.add(s):P.sel.delete(s));P.countFixed=false;P.note="";P.pathway=null;savePsel();sync()});
   on(c,"click","[data-exp]",(e,t)=>{e.preventDefault();const o=t.dataset.exp==="1";$$("details.pk-ch",c).forEach(d=>{d.open=o;o?P.open.add(d.dataset.key):P.open.delete(d.dataset.key)})});
-  $("#pkclear",c).onclick=()=>{P.sel.clear();P.countFixed=false;savePsel();sync()};
+  $("#pkclear",c).onclick=()=>{P.sel.clear();P.countFixed=false;P.note="";P.pathway=null;savePsel();sync()};
   c.addEventListener("change",e=>{const t=e.target;
     if(t.dataset.secCb)t.checked?P.sel.add(t.dataset.secCb):P.sel.delete(t.dataset.secCb);
     else if(t.dataset.chCb)chMap[t.dataset.chCb].forEach(s=>t.checked?P.sel.add(s):P.sel.delete(s));
     else if(t.id==="timed")P.cfg.timed=t.checked;else return;
+    if(t.dataset.secCb||t.dataset.chCb){P.note="";P.pathway=null}
     P.countFixed=false;savePsel();sync()});
   const seg=(id,key)=>on(c,"click",`#${id} button`,(e,t)=>{P.cfg[key]=t.dataset.v;$$(`#${id} button`,c).forEach(b=>{b.classList.toggle("on",b===t);b.setAttribute("aria-checked",b===t)});P.countFixed=false;savePsel();sync()});
   seg("sSrc","source");seg("sDiff","diff");
@@ -136,7 +140,9 @@ Views.practice=async (c,arg)=>{
 
 /* ---------------- building a session ---------------- */
 Practice.begin=async function(){
-  const secs=[...P.sel];if(!secs.length){toast("Choose at least one topic");return}
+  ensureSel();const secs=[...P.sel].filter(id=>D.secById[id]); // only the active subject's current selection
+  if(!secs.length){toast("Choose at least one topic");return}
+  P.session=null;P.found=null;
   const cfg={...P.cfg,years:new Set(P.cfg.years)};const n=P.countFixed?cfg.count:autoCount(secs);
   const c=$("#content");
   const prog=t=>{c.innerHTML=`<div class="card" style="max-width:560px;margin:60px auto;text-align:center"><div class="spin" style="width:30px;height:30px"></div><h3 style="margin-top:14px">Preparing your session</h3><p class="mute small" id="pmsg">${esc(t)}</p></div>`};
@@ -181,7 +187,7 @@ Practice.begin=async function(){
   }
   if(!items.length){c.innerHTML=`<div class="note warn"><b>No questions could be prepared.</b> ${notes.map(esc).join(" ")}<br><a href="#practice" onclick="Practice.reset()">Back to settings</a></div>`;return}
   const order=shuffle(items);
-  P.session={id:uid("s_"),running:true,items:order,i:0,t0:Date.now(),cfg,notes,secs,pathway:P.pathway,
+  P.session={id:uid("s_"),running:true,open:true,subj:Subject.get(),items:order,i:0,t0:Date.now(),cfg,notes,secs,pathway:P.pathway,
     totalMarks:order.reduce((a,x)=>a+(x.kind==="past"?x.q.marks:x.kind==="madas"?2:x.q.totalMarks),0)};
   live.forEach(q=>AI.verify(q).then(v=>{q.verify=v;if(v.ok)Store.put("aiq",q.id,q);const el=document.getElementById("vp-"+q.id);if(el)el.innerHTML=vpill(q)}));
   location.hash==="#practice"?route():go("practice");
@@ -296,7 +302,7 @@ async function runSession(c){
   c.addEventListener("click",e=>{if(e.target.closest("#quit")){if(confirm_end())finish()}});
   function confirm_end(){return true}
   draw();tick=setInterval(()=>{if(!document.body.contains(c)||!S.running){clearInterval(tick);return}timerText()},1000);
-  onLeave(()=>{clearInterval(tick);try{window.mathVirtualKeyboard&&window.mathVirtualKeyboard.hide()}catch(e){}if(S.running){const x=it();x&&pause(x)}});
+  onLeave(()=>{S.open=false;clearInterval(tick);try{window.mathVirtualKeyboard&&window.mathVirtualKeyboard.hide()}catch(e){}if(S.running){const x=it();x&&pause(x)}});
 }
 function viewPaper(q,which){const p=DSof(q).paperById[q.paperId];modal(`<h3>${esc(p.series)} · ${esc(modName(p.module))} — ${which==="qp"?"question paper":"mark scheme"}</h3><div id="vh2"></div>`,m=>{m.style.maxWidth="900px";mountViewer($("#vh2",m),{file:which==="qp"?p.qp:p.ms,page:which==="qp"?q.qpStart:(q.msStart||1),searchable:true})})}
 
